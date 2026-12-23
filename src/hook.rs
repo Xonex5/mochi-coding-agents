@@ -130,9 +130,30 @@ impl Input {
     }
 }
 
-/// A folder's own name, without anything that would break a line.
+/// The repository a git worktree belongs to. T3 Code names the worktrees it
+/// makes like `t3-2845d81e-16588cf44ca42778`, which says nothing about the
+/// project.
+fn repository(worktree: &Path) -> Option<PathBuf> {
+    // In a worktree `.git` is a file that says where its git directory is:
+    // `gitdir: /home/me/code/mochi/.git/worktrees/fix`.
+    let text = std::fs::read_to_string(worktree.join(".git")).ok()?;
+    let gitdir = Path::new(text.strip_prefix("gitdir:")?.trim());
+    let worktrees = gitdir.parent()?;
+    let git = worktrees.parent()?;
+    let known = worktrees.ends_with("worktrees") && git.ends_with(".git");
+    known.then(|| git.parent().map(Path::to_owned)).flatten()
+}
+
+/// A project folder's own name, without anything that would break a line: the
+/// repository's in a git worktree.
 fn folder(path: Option<&Path>) -> Option<String> {
-    let name = path?.file_name()?.to_string_lossy();
+    let path = path?;
+    let repository = repository(path);
+    let name = repository
+        .as_deref()
+        .and_then(Path::file_name)
+        .or_else(|| path.file_name())?
+        .to_string_lossy();
     let name: String = name
         .chars()
         .filter(|char| !char.is_control())
@@ -362,5 +383,24 @@ mod tests {
         assert_eq!(folder("/a/li\nne\u{1b}[1m").as_deref(), Some("line[1m"));
         assert_eq!(folder("/"), None);
         assert_eq!(folder(&"é".repeat(200)), Some("é".repeat(LONGEST_NAME)));
+    }
+
+    #[test]
+    fn a_worktree_has_its_repositorys_name() {
+        let worktree = std::env::temp_dir().join(format!("coding-agents-{}", std::process::id()));
+        std::fs::create_dir_all(&worktree).unwrap();
+        let named = |git: &str| {
+            std::fs::write(worktree.join(".git"), git).unwrap();
+            folder(Some(&worktree)).unwrap()
+        };
+        let own = worktree.file_name().unwrap().to_str().unwrap();
+        assert_eq!(
+            named("gitdir: /home/me/mochi/.git/worktrees/fix\n"),
+            "mochi"
+        );
+        // A submodule's `.git` is a file too, and it keeps its own name.
+        assert_eq!(named("gitdir: ../.git/modules/library\n"), own);
+        assert_eq!(named("nonsense"), own);
+        std::fs::remove_dir_all(&worktree).unwrap();
     }
 }

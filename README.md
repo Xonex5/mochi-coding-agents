@@ -8,7 +8,7 @@ Created by [Xonex5](https://github.com/Xonex5), from Mochi's former builtin `age
 
 - A bubble with a mark for each session, in the order they started: an arc turning round a robot while it works, a raised hand while it waits for you, a green check once it's done. Past four sessions, the rest are counted. Resting the pointer on it names them.
 - A notice when a session starts waiting for you, which goes once you answer, and one when a session finishes after at least `min_seconds`. Stopping a session yourself gives none.
-- A click on the bubble or on a notice opens the list: each session's project folder, its state, and since when. The cross forgets a session, and Clear done the finished ones.
+- A click on the bubble or on a notice opens the list: each session's project folder, its state, and since when. In a git worktree, like the ones T3 Code makes, it's the repository's folder. The cross forgets a session, and Clear done the finished ones.
 - A session goes when it closes, and when its process ends in any other way, like a killed terminal.
 
 A click on a session does not focus its window. Mochi's SDK gives a window's title, app and position but not its process, and it can't focus one, so there is no reliable way to do it.
