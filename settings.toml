@@ -1,0 +1,19 @@
+# Coding agents: what each Claude Code session is doing, working, waiting for
+# you or done. Claude Code says so through hooks in ~/.claude/settings.json:
+# the README has the lines to add.
+[module.coding-agents]
+# A notice when a session starts waiting for you: a question, or a permission
+# to give.
+# waiting_notice = true
+# A notice when a session finishes.
+# done_notice = true
+# Seconds a session must have worked for its end to get a notice, so a quick
+# answer doesn't. 0 announces every one.
+# min_seconds = 10
+# Where the bubble goes: left, center-left, center, center-right or right.
+# Moving it in Settings > Bubbles wins over this.
+# area = "center-right"
+# Minutes without news from a session before it goes, when its process isn't
+# known, like in a container. Otherwise it goes when its process ends. 0 keeps
+# it.
+# stale_minutes = 60

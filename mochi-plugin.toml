@@ -1,0 +1,58 @@
+# What each Claude Code session is doing, T3 Code's included. Claude Code's
+# hooks run `bin/coding-agents hook`, which sends the `report` action: see the
+# README for the lines to add to ~/.claude/settings.json.
+
+[plugin]
+id = "coding-agents"
+name = "Coding agents"
+version = "0.1.0"
+description = "What each Claude Code session is doing: working, waiting for you, or done"
+authors = ["Xonex5"]
+api = 1
+
+[backend]
+exec = "bin/coding-agents"
+build = "cargo build --release --locked --target-dir target && install -Dm755 target/release/coding-agents bin/coding-agents"
+
+[bubbles]
+area = "center-right"
+wide = true
+
+[[actions]]
+name = "status"
+description = "Print how many sessions wait for you, work and are done"
+
+[[actions]]
+name = "list"
+description = "Print each session: its number, project folder, state and time in it"
+
+[[actions]]
+name = "show"
+description = "Open the list of sessions on the island"
+
+[[actions]]
+name = "clear"
+description = "Forget the sessions that are done, all of them, or one"
+args = [{ name = "which", description = "done (the default), all, or a session's number from list", optional = true }]
+
+[[actions]]
+name = "report"
+description = "Say what happened in a session; the Claude Code hook sends this"
+args = [
+    { name = "session", description = "The agent's id for the session" },
+    { name = "event", description = "What happened in it", kind = "choice", choices = ["started", "prompt", "working", "waiting", "reminder", "background", "done", "interrupted", "agent-done", "ended"] },
+    { name = "process", description = "Its process as <pid>:<start time from /proc/pid/stat>, or -", optional = true },
+    { name = "agent", description = "The subagent it's about, or - for the session itself", optional = true },
+    { name = "folder", description = "The project folder's name", optional = true, rest = true },
+]
+
+[settings.min_seconds]
+min = 0
+max = 600
+
+[settings.area]
+choices = ["left", "center-left", "center", "center-right", "right"]
+
+[settings.stale_minutes]
+min = 0
+max = 1440
