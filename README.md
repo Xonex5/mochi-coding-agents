@@ -20,11 +20,11 @@ A click on a session does not focus its window. Mochi's SDK gives a window's tit
 
 ## Installation
 
-Clone into your Mochi plugins directory, or point `source` at the folder where you keep it. In `~/.config/mochi/plugins.toml`:
+In `~/.config/mochi/plugins.toml`:
 
 ```toml
 [plugins.coding-agents]
-source = "path:plugins/coding-agents"
+source = "git:github.com/Xonex5/mochi-coding-agents"
 ```
 
 Add `"coding-agents"` to `modules` in `~/.config/mochi/config.toml`. The settings panel keeps its own copy of `modules` in `~/.config/mochi/changes.toml`, so add it there when that file has one. Then:
@@ -36,26 +36,26 @@ mochi reload
 
 ## Claude Code's hooks
 
-Merge this into `~/.claude/settings.json`. An event that has hooks already keeps them: add the new entry to its list. Change the path if the plugin lives somewhere else.
+Merge this into `~/.claude/settings.json`. An event that has hooks already keeps them: add the new entry to its list. Put your home folder in place of `/home/you`: the path is where Mochi installs the plugin.
 
 ```json
 {
   "hooks": {
-    "SessionStart": [{ "hooks": [{"type": "command", "command": "/home/xo/.t3/projects/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
-    "UserPromptSubmit": [{ "hooks": [{"type": "command", "command": "/home/xo/.t3/projects/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
-    "PreToolUse": [{ "matcher": "AskUserQuestion", "hooks": [{"type": "command", "command": "/home/xo/.t3/projects/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
-    "PostToolUse": [{ "hooks": [{"type": "command", "command": "/home/xo/.t3/projects/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
-    "PostToolUseFailure": [{ "hooks": [{"type": "command", "command": "/home/xo/.t3/projects/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
-    "PermissionRequest": [{ "hooks": [{"type": "command", "command": "/home/xo/.t3/projects/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
-    "PermissionDenied": [{ "hooks": [{"type": "command", "command": "/home/xo/.t3/projects/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
-    "Notification": [{ "matcher": "permission_prompt|elicitation_dialog|elicitation_url_dialog", "hooks": [{"type": "command", "command": "/home/xo/.t3/projects/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
-    "Elicitation": [{ "hooks": [{"type": "command", "command": "/home/xo/.t3/projects/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
-    "ElicitationResult": [{ "hooks": [{"type": "command", "command": "/home/xo/.t3/projects/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
-    "SubagentStop": [{ "hooks": [{"type": "command", "command": "/home/xo/.t3/projects/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
-    "Stop": [{ "hooks": [{"type": "command", "command": "/home/xo/.t3/projects/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
-    "StopFailure": [{ "hooks": [{"type": "command", "command": "/home/xo/.t3/projects/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
-    "Interrupt": [{ "hooks": [{"type": "command", "command": "/home/xo/.t3/projects/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
-    "SessionEnd": [{ "hooks": [{"type": "command", "command": "/home/xo/.t3/projects/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }]
+    "SessionStart": [{ "hooks": [{"type": "command", "command": "/home/you/.local/share/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
+    "UserPromptSubmit": [{ "hooks": [{"type": "command", "command": "/home/you/.local/share/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
+    "PreToolUse": [{ "matcher": "AskUserQuestion", "hooks": [{"type": "command", "command": "/home/you/.local/share/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
+    "PostToolUse": [{ "hooks": [{"type": "command", "command": "/home/you/.local/share/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
+    "PostToolUseFailure": [{ "hooks": [{"type": "command", "command": "/home/you/.local/share/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
+    "PermissionRequest": [{ "hooks": [{"type": "command", "command": "/home/you/.local/share/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
+    "PermissionDenied": [{ "hooks": [{"type": "command", "command": "/home/you/.local/share/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
+    "Notification": [{ "matcher": "permission_prompt|elicitation_dialog|elicitation_url_dialog", "hooks": [{"type": "command", "command": "/home/you/.local/share/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
+    "Elicitation": [{ "hooks": [{"type": "command", "command": "/home/you/.local/share/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
+    "ElicitationResult": [{ "hooks": [{"type": "command", "command": "/home/you/.local/share/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
+    "SubagentStop": [{ "hooks": [{"type": "command", "command": "/home/you/.local/share/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
+    "Stop": [{ "hooks": [{"type": "command", "command": "/home/you/.local/share/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
+    "StopFailure": [{ "hooks": [{"type": "command", "command": "/home/you/.local/share/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
+    "Interrupt": [{ "hooks": [{"type": "command", "command": "/home/you/.local/share/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
+    "SessionEnd": [{ "hooks": [{"type": "command", "command": "/home/you/.local/share/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }]
   }
 }
 ```
