@@ -16,7 +16,7 @@ A click on a session does not focus its window. Mochi's SDK gives a window's tit
 ## Requirements
 
 - Mochi 0.5.0 or newer. The last version for Mochi 0.4.8 is commit `23a996f`.
-- Claude Code 2.1.335 or newer, the first with the `Interrupt` hook. With an older one, leave `Interrupt` out of the hooks below: a session you stop then shows as working until its next prompt ends.
+- Claude Code 2.1.157 or newer, from any source: Anthropic's installer, npm, your distribution or nixpkgs. Before 2.1.335 it doesn't say when you stop a session yourself, so that session shows as working until its next prompt ends.
 
 ## Installation
 
@@ -27,40 +27,48 @@ In `~/.config/mochi/plugins.toml`:
 source = "git:github.com/Xonex5/mochi-coding-agents"
 ```
 
-Add `"coding-agents"` to `modules` in `~/.config/mochi/config.toml`. The settings panel keeps its own copy of `modules` in `~/.config/mochi/changes.toml`, so add it there when that file has one. Then:
+Add `"coding-agents"` to `modules` in `~/.config/mochi/config.toml`. The settings panel keeps its own copy of `modules` in `~/.config/mochi/changes.toml`: when that file has one, turn the plugin on in the panel instead. Then:
 
 ```sh
 mochi plugins install coding-agents   # builds it
 mochi reload
 ```
 
-## Claude Code's hooks
+There is nothing to set up in Claude Code. The island says once that it's connected, and each session you start from then on shows. In one that already runs, type `/reload-plugins`.
 
-Merge this into `~/.claude/settings.json`. An event that has hooks already keeps them: add the new entry to its list. Put your home folder in place of `/home/you`: the path is where Mochi installs the plugin.
+### On NixOS
 
-```json
-{
-  "hooks": {
-    "SessionStart": [{ "hooks": [{"type": "command", "command": "/home/you/.local/share/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
-    "UserPromptSubmit": [{ "hooks": [{"type": "command", "command": "/home/you/.local/share/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
-    "PreToolUse": [{ "matcher": "AskUserQuestion", "hooks": [{"type": "command", "command": "/home/you/.local/share/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
-    "PostToolUse": [{ "hooks": [{"type": "command", "command": "/home/you/.local/share/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
-    "PostToolUseFailure": [{ "hooks": [{"type": "command", "command": "/home/you/.local/share/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
-    "PermissionRequest": [{ "hooks": [{"type": "command", "command": "/home/you/.local/share/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
-    "PermissionDenied": [{ "hooks": [{"type": "command", "command": "/home/you/.local/share/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
-    "Notification": [{ "matcher": "permission_prompt|elicitation_dialog|elicitation_url_dialog", "hooks": [{"type": "command", "command": "/home/you/.local/share/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
-    "Elicitation": [{ "hooks": [{"type": "command", "command": "/home/you/.local/share/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
-    "ElicitationResult": [{ "hooks": [{"type": "command", "command": "/home/you/.local/share/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
-    "SubagentStop": [{ "hooks": [{"type": "command", "command": "/home/you/.local/share/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
-    "Stop": [{ "hooks": [{"type": "command", "command": "/home/you/.local/share/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
-    "StopFailure": [{ "hooks": [{"type": "command", "command": "/home/you/.local/share/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
-    "Interrupt": [{ "hooks": [{"type": "command", "command": "/home/you/.local/share/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }],
-    "SessionEnd": [{ "hooks": [{"type": "command", "command": "/home/you/.local/share/mochi/plugins/coding-agents/bin/coding-agents", "args": ["hook"], "timeout": 2}] }]
-  }
-}
+The same lines work. `mochi plugins install` builds the plugin with Nix when Rust isn't installed. With home-manager, this writes `plugins.toml`:
+
+```nix
+programs.mochi.plugins.coding-agents = "git:github.com/Xonex5/mochi-coding-agents";
 ```
 
-Sessions that already run may need a restart to pick the hooks up. Take the hooks out before you delete the plugin: Claude Code reports an error for each one whose program is missing.
+To have Nix build it during the switch, add this repository as a flake input with `flake = false`, and give it as `src`:
+
+```nix
+programs.mochi.plugins.coding-agents.src = inputs.mochi-coding-agents;
+```
+
+The plugin only reads Claude Code's `settings.json`, so it may be a link into the Nix store. It has to be able to add a folder to `~/.claude/skills`. If home-manager makes `~/.claude/skills` itself a link, set `recursive = true` on it.
+
+### Coming from 0.2
+
+The hooks you pasted into `~/.claude/settings.json` still work, and the plugin adds none while they're there. Take them out and run `mochi ipc coding-agents hooks` to let it handle them.
+
+## Claude Code's hooks
+
+Claude Code tells the plugin what a session does through hooks. At each start, the plugin writes them to `~/.claude/skills/mochi-coding-agents`, a folder Claude Code loads by itself. They run the plugin's program through a link in that folder, which follows it when an update moves it.
+
+```sh
+mochi ipc coding-agents hooks   # put them in place again, and say where they are
+```
+
+This is the first thing to run when no session shows. It also names hooks in `settings.json` that run a program you don't have, and says when `disableAllHooks` turns every hook off. An organization that manages your Claude Code can block such folders too.
+
+If you use another folder than `~/.claude`, the plugin takes `CLAUDE_CONFIG_DIR` when Mochi's service has it. Otherwise name your folders in `claude_dirs`.
+
+Once you remove the plugin, the hooks do nothing. You can delete `~/.claude/skills/mochi-coding-agents` then.
 
 What each event means:
 
@@ -74,7 +82,7 @@ What each event means:
 | `SubagentStop`, and tools a subagent uses | Changes nothing, unless the session waited for you because of that subagent |
 | `SessionEnd` | goes |
 
-The hook sends mochid the message `mochi ipc coding-agents report` would, over mochid's socket. That way it starts no second program for each tool call, there is no other socket to leave behind, and mochid already answers at once when the plugin isn't running. The hook prints nothing on stdout, always exits 0, and gives up after half a second in all, so it can't hold up or fail a session. When Mochi isn't running it does nothing. To see why a session doesn't show, run it by hand; it says on stderr what went wrong:
+The hook sends mochid the message `mochi ipc coding-agents report` would, over mochid's socket. That way it starts no second program for each tool call, there is no other socket to leave behind, and mochid already answers at once when the plugin isn't running. The hook prints nothing on stdout, always exits 0, and gives up after half a second in all, so it can't hold up or fail a session. When Mochi isn't running it does nothing. To see why a report doesn't arrive, run it by hand in the plugin's folder; it says on stderr what went wrong:
 
 ```sh
 echo '{"session_id":"test","hook_event_name":"Stop","cwd":"/tmp/test"}' | bin/coding-agents hook
@@ -94,6 +102,7 @@ mochi ipc coding-agents list          # number, folder, state and time of each
 mochi ipc coding-agents show          # open the list on the island
 mochi ipc coding-agents clear         # forget the ones that are done
 mochi ipc coding-agents clear all     # or all, or one by its number
+mochi ipc coding-agents hooks         # check Claude Code's hooks
 ```
 
 `report <session> <event> [process] [agent] [folder]` is what the hook sends. Another agent with hooks of its own can send it as well:
@@ -124,6 +133,13 @@ Without a process, the session goes `stale_minutes` after its last news.
 # known, like in a container. Otherwise it goes when its process ends. 0 keeps
 # it.
 # stale_minutes = 60
+# Give Claude Code its hooks, in ~/.claude/skills/mochi-coding-agents. Off, the
+# plugin takes that folder away. Hooks you wrote in Claude Code's settings.json
+# yourself win over it.
+# hooks = true
+# The folders Claude Code keeps its settings in, like ["~/.claude-work"]. Empty
+# is $CLAUDE_CONFIG_DIR, or ~/.claude.
+# claude_dirs = []
 ```
 
 ## Known limits

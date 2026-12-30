@@ -1,6 +1,5 @@
 # Coding agents: what each Claude Code session is doing, working, waiting for
-# you or done. Claude Code says so through hooks in ~/.claude/settings.json:
-# the README has the lines to add.
+# you or done. Claude Code says so through hooks, which the plugin gives it.
 [module.coding-agents]
 # A notice when a session starts waiting for you: a question, or a permission
 # to give.
@@ -17,3 +16,10 @@
 # known, like in a container. Otherwise it goes when its process ends. 0 keeps
 # it.
 # stale_minutes = 60
+# Give Claude Code its hooks, in ~/.claude/skills/mochi-coding-agents. Off, the
+# plugin takes that folder away. Hooks you wrote in Claude Code's settings.json
+# yourself win over it.
+# hooks = true
+# The folders Claude Code keeps its settings in, like ["~/.claude-work"]. Empty
+# is $CLAUDE_CONFIG_DIR, or ~/.claude.
+# claude_dirs = []

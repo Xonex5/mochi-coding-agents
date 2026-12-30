@@ -8,13 +8,14 @@ use std::time::{Duration, SystemTime};
 
 use mochi_sdk::{
     ActivityId, ActivitySpec, Area, Args, BubbleId, BubbleSpec, ModuleCommand, ModuleCtx,
-    ModuleEvent, Priority, SamePriority, Value,
+    ModuleEvent, Priority, SamePriority, Value, json,
 };
 use serde::Deserialize;
 use tokio::sync::mpsc;
 use tokio::task::AbortHandle;
 use tokio::time::Instant;
 
+use crate::claude::{Claude, Link};
 use crate::process::Process;
 use crate::sessions::{Entered, Event, Report, Sessions, State};
 
@@ -22,6 +23,8 @@ use crate::sessions::{Entered, Event, Report, Sessions, State};
 const WAITING_NOTICE: Duration = Duration::from_secs(8);
 /// How long a finished session shows.
 const DONE_NOTICE: Duration = Duration::from_secs(4);
+/// How long the word about Claude Code's hooks shows.
+const LINK_NOTICE: Duration = Duration::from_secs(8);
 /// How long the list stays open; the time stops while the pointer is on it.
 const LIST: Duration = Duration::from_secs(10);
 /// How often the open list looks whether its times are still right.
@@ -43,6 +46,10 @@ struct Settings {
     /// Minutes a session without a known process is kept without news from
     /// it. 0 keeps it until it ends.
     stale_minutes: u64,
+    /// Whether the plugin gives Claude Code the hooks itself.
+    hooks: bool,
+    /// The folders Claude Code keeps its settings in. None is the usual one.
+    claude_dirs: Vec<PathBuf>,
 }
 
 impl Default for Settings {
@@ -53,6 +60,8 @@ impl Default for Settings {
             min_seconds: 10,
             area: Area::CenterRight,
             stale_minutes: 60,
+            hooks: true,
+            claude_dirs: Vec::new(),
         }
     }
 }
@@ -68,6 +77,7 @@ pub async fn run(mut ctx: ModuleCtx) -> Result<(), mochi_sdk::Error> {
     let (exits, mut exited) = mpsc::unbounded_channel();
     let mut island = Island::new(ctx.session_dir().join(SAVED), settings, exits);
     island.sync(&ctx, false);
+    island.connect(&ctx);
     loop {
         let stale = island.settings.stale();
         let quiet = stale.and_then(|after| island.sessions.next_prune(after, SystemTime::now()));
@@ -105,6 +115,9 @@ pub async fn run(mut ctx: ModuleCtx) -> Result<(), mochi_sdk::Error> {
 struct Island {
     sessions: Sessions,
     settings: Settings,
+    /// This program, which the hooks run too. Read once: a new build in its
+    /// place would change what the system calls it.
+    program: io::Result<PathBuf>,
     /// Where the sessions are saved, and what's there.
     file: PathBuf,
     saved: Vec<u8>,
@@ -129,6 +142,7 @@ impl Island {
         let mut island = Self {
             sessions: load(&file),
             settings,
+            program: std::env::current_exe(),
             file,
             saved: Vec::new(),
             bubble: None,
@@ -149,11 +163,47 @@ impl Island {
         island
     }
 
+    /// Gives Claude Code the hooks, or takes them back. Says on the island
+    /// that they're new, or can't be there. Returns where they are.
+    fn connect(&self, ctx: &ModuleCtx) -> String {
+        let program = match &self.program {
+            Ok(program) => program,
+            Err(error) => return format!("cannot tell where this program is: {error}"),
+        };
+        let mut lines = Vec::new();
+        let mut news = None;
+        for claude in Claude::all(&self.settings.claude_dirs) {
+            let link = claude.connect(program, self.settings.hooks);
+            let about = claude.lines(&link);
+            match &link {
+                Err(_) => {
+                    eprintln!("{}", about[0]);
+                    news = Some(("link_off", "could not be connected"));
+                }
+                Ok(Link::Ours { new: true }) if news.is_none() => {
+                    news = Some(("link", "is connected, from its next session on"));
+                }
+                Ok(_) => {}
+            }
+            lines.extend(about);
+        }
+        if let Some((symbol, says)) = news {
+            let spec = ActivitySpec::new("Link")
+                .key("link")
+                .passive()
+                .timeout(LINK_NOTICE)
+                .payload(json!({ "symbol": symbol, "says": says }));
+            ctx.present(spec);
+        }
+        lines.join("\n")
+    }
+
     fn command(&mut self, ctx: &ModuleCtx, command: ModuleCommand) {
         let now = SystemTime::now();
         let result = match command.action.as_str() {
             "status" => return command.answer(Ok(self.sessions.summary())),
             "list" => return command.answer(Ok(self.sessions.lines(now))),
+            "hooks" => return command.answer(Ok(self.connect(ctx))),
             "report" => report(&command.args).map(|report| {
                 let entered = self.sessions.report(report, now);
                 self.watch_all();
@@ -401,7 +451,7 @@ fn load(path: &Path) -> Sessions {
 
 /// Writes a new file and renames it over the old one, so a crash halfway
 /// leaves the old one whole.
-fn write(path: &Path, bytes: &[u8]) -> io::Result<()> {
+pub fn write(path: &Path, bytes: &[u8]) -> io::Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
@@ -412,7 +462,6 @@ fn write(path: &Path, bytes: &[u8]) -> io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use mochi_sdk::json;
     use mochi_sdk::protocol::plugin::{CompositorState, FromPlugin, ToPlugin};
     use mochi_sdk::protocol::spec::EndReason;
     use mochi_sdk::protocol::{decode, encode};
@@ -449,7 +498,13 @@ mod tests {
     }
 
     impl Mochid {
+        /// Claude Code's folder is in `dir`, never the real one, and gets
+        /// the hooks only when `settings` ask for them.
         async fn start(dir: &Dir, settings: Value) -> Self {
+            let mut all = json!({ "hooks": false, "claude_dirs": [dir.0.join(".claude")] });
+            let given = settings.as_object().unwrap().clone();
+            all.as_object_mut().unwrap().extend(given);
+            let settings = all;
             let (ours, theirs) = UnixStream::pair().unwrap();
             let (reader, writer) = ours.into_split();
             let mut mochid = Self {
@@ -552,6 +607,8 @@ mod tests {
             "# min_seconds = 10",
             "# area = \"center-right\"",
             "# stale_minutes = 60",
+            "# hooks = true",
+            "# claude_dirs = []",
         ] {
             assert!(example.lines().any(|known| known == line), "{line}");
         }
@@ -560,6 +617,7 @@ mod tests {
             serde_json::from_value(json!({
                 "waiting_notice": true, "done_notice": true, "min_seconds": 10,
                 "area": "center-right", "stale_minutes": 60,
+                "hooks": true, "claude_dirs": [],
             }))
             .unwrap()
         );
@@ -741,6 +799,45 @@ mod tests {
         }
         let mochid = Mochid::start(&dir, json!({ "minseconds": 3 })).await;
         assert!(mochid.plugin.await.unwrap().is_err());
+    }
+
+    #[tokio::test]
+    async fn claude_code_gets_its_hooks_at_the_first_start() {
+        let dir = Dir::new("hooks");
+        let folder = dir.0.join(".claude/skills/mochi-coding-agents");
+        let on = json!({ "hooks": true });
+        let link = |messages: &[FromPlugin]| {
+            messages.iter().find_map(|message| match message {
+                FromPlugin::Present { spec, .. } if spec.compact == "Link" => {
+                    Some(spec.payload["symbol"].as_str()?.to_owned())
+                }
+                _ => None,
+            })
+        };
+        // It says so once.
+        for expected in [Some("link".to_owned()), None] {
+            let mut mochid = Mochid::start(&dir, on.clone()).await;
+            let (messages, answer) = mochid.run("hooks", json!({})).await;
+            assert_eq!(link(&messages), expected);
+            assert!(answer.unwrap().starts_with("Claude Code loads the hooks"));
+            assert_eq!(
+                std::fs::read_link(folder.join("coding-agents")).unwrap(),
+                std::env::current_exe().unwrap()
+            );
+        }
+        let mut mochid = Mochid::start(&dir, json!({})).await;
+        let (messages, answer) = mochid.run("hooks", json!({})).await;
+        assert_eq!(link(&messages), None);
+        assert!(answer.unwrap().contains("is off"));
+        assert!(!folder.exists());
+
+        // It says each time that it can't.
+        std::fs::remove_dir_all(dir.0.join(".claude")).unwrap();
+        std::fs::write(dir.0.join(".claude"), "").unwrap();
+        let mut mochid = Mochid::start(&dir, on).await;
+        let (messages, answer) = mochid.run("hooks", json!({})).await;
+        assert_eq!(link(&messages).as_deref(), Some("link_off"));
+        assert!(answer.unwrap().starts_with("Cannot write the hooks"));
     }
 
     #[test]

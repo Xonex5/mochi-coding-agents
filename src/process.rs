@@ -120,8 +120,13 @@ impl Process {
 
 /// Whether a process is Claude Code: the native program, by its name or by
 /// a directory like `~/.local/share/claude/versions`, or the npm package,
-/// which Node or Bun runs.
+/// which Node or Bun runs. Nix starts programs from a script, and renames
+/// them like `.claude-wrapped`.
 fn is_agent(name: &str, program: &Path) -> bool {
+    let wrapped = name
+        .strip_prefix('.')
+        .and_then(|name| name.split_once("-wrapped"));
+    let name = wrapped.map_or(name, |(name, _)| name);
     matches!(name, "claude" | "node" | "bun")
         || program
             .components()
@@ -167,10 +172,15 @@ mod tests {
             Path::new("/home/me/.local/share/claude/versions/2.1.346")
         ));
         assert!(is_agent("node", Path::new("/usr/bin/node")));
+        assert!(is_agent(
+            ".claude-wrapped",
+            Path::new("/nix/store/abc-claude-code-2.1.352/bin/.claude-wrapped")
+        ));
         for (name, program) in [
             ("sh", "/usr/bin/bash"),
             ("systemd", "/usr/lib/systemd/systemd"),
             ("t3code", "/opt/t3code-bin/t3code"),
+            (".foot-wrapped", "/nix/store/abc-foot/bin/.foot-wrapped"),
         ] {
             assert!(!is_agent(name, Path::new(program)), "{name}");
         }

@@ -1,0 +1,13 @@
+{
+  "root": {
+    "type": "row",
+    "height": 40,
+    "padding-x": "padding",
+    "gap": "small",
+    "children": [
+      {"type": "symbol", "name": "=payload.symbol", "size": 20},
+      {"type": "text", "text": "Claude Code", "weight": "title"},
+      {"type": "text", "text": "=payload.says", "color": "muted"}
+    ]
+  }
+}
