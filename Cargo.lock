@@ -67,7 +67,7 @@ dependencies = [
 
 [[package]]
 name = "mochi-plugin-coding-agents"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "mochi-sdk",
  "rustix",
@@ -78,8 +78,8 @@ dependencies = [
 
 [[package]]
 name = "mochi-protocol"
-version = "0.4.8"
-source = "git+https://github.com/DavidutzDev/mochi?tag=v0.4.8#ea1e48274761db791232fbe7d8876a692769549b"
+version = "0.5.0"
+source = "git+https://github.com/DavidutzDev/mochi?tag=v0.5.0#4dfcaa1fd26937ee2f507ba7978733798796e1b3"
 dependencies = [
  "schemars",
  "serde",
@@ -89,8 +89,8 @@ dependencies = [
 
 [[package]]
 name = "mochi-sdk"
-version = "0.4.8"
-source = "git+https://github.com/DavidutzDev/mochi?tag=v0.4.8#ea1e48274761db791232fbe7d8876a692769549b"
+version = "0.5.0"
+source = "git+https://github.com/DavidutzDev/mochi?tag=v0.5.0#4dfcaa1fd26937ee2f507ba7978733798796e1b3"
 dependencies = [
  "mochi-protocol",
  "serde",

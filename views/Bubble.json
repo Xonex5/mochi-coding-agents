@@ -1,0 +1,29 @@
+{
+  "root": {
+    "type": "row",
+    "height": 26,
+    "padding-x": "tiny",
+    "justify": "center",
+    "children": [
+      {
+        "type": "row",
+        "for": "=payload.sessions",
+        "if": "=index < 4",
+        "key": "=item.key",
+        "width": 22,
+        "justify": "center",
+        "children": [
+          {"type": "view", "module": "coding-agents", "view": "Glyph", "payload": "=[item.state, 20]"}
+        ]
+      },
+      {
+        "type": "text",
+        "if": "=len(payload.sessions) > 4",
+        "text": "=format('+{}', len(payload.sessions) - 4)",
+        "size": "caption",
+        "weight": "title",
+        "color": "muted"
+      }
+    ]
+  }
+}

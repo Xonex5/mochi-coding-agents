@@ -1,0 +1,39 @@
+{
+  "root": {
+    "type": "column",
+    "children": [
+      {
+        "type": "wavy-ring",
+        "if": "=payload[0] == 'working'",
+        "value": 1,
+        "size": "=payload[1]",
+        "thickness": 1.5,
+        "color": "muted",
+        "track": "transparent",
+        "child": {"type": "symbol", "name": "smart_toy", "size": "=payload[1] * 0.6"}
+      },
+      {
+        "type": "row",
+        "if": "=payload[0] == 'waiting'",
+        "width": "=payload[1]",
+        "height": "=payload[1]",
+        "justify": "center",
+        "background": "accent",
+        "radius": "full",
+        "children": [
+          {"type": "symbol", "name": "front_hand", "size": "=payload[1] * 0.6", "color": "on-accent"}
+        ]
+      },
+      {
+        "type": "row",
+        "if": "=payload[0] == 'done'",
+        "width": "=payload[1]",
+        "height": "=payload[1]",
+        "justify": "center",
+        "children": [
+          {"type": "symbol", "name": "check", "size": "=payload[1] * 0.8", "color": "success"}
+        ]
+      }
+    ]
+  }
+}

@@ -6,7 +6,7 @@ Created by [Xonex5](https://github.com/Xonex5), from Mochi's former builtin `age
 
 ## Features
 
-- A bubble with a mark for each session, in the order they started: an arc turning round a robot while it works, a raised hand while it waits for you, a green check once it's done. Past four sessions, the rest are counted. Resting the pointer on it names them.
+- A bubble with a mark for each session, in the order they started: a robot in a wavy ring while it works, a raised hand while it waits for you, a green check once it's done. Past four sessions, the rest are counted. Resting the pointer on it names them.
 - A notice when a session starts waiting for you, which goes once you answer, and one when a session finishes after at least `min_seconds`. Stopping a session yourself gives none.
 - A click on the bubble or on a notice opens the list: each session's project folder, its state, and since when. In a git worktree, like the ones T3 Code makes, it's the repository's folder. The cross forgets a session, and Clear done the finished ones.
 - A session goes when it closes, and when its process ends in any other way, like a killed terminal.
@@ -15,7 +15,7 @@ A click on a session does not focus its window. Mochi's SDK gives a window's tit
 
 ## Requirements
 
-- Mochi 0.4.8.
+- Mochi 0.5.0 or newer. The last version for Mochi 0.4.8 is commit `23a996f`.
 - Claude Code 2.1.335 or newer, the first with the `Interrupt` hook. With an older one, leave `Interrupt` out of the hooks below: a session you stop then shows as working until its next prompt ends.
 
 ## Installation

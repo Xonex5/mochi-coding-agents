@@ -1,0 +1,21 @@
+{
+  "root": {
+    "type": "row",
+    "height": 40,
+    "padding-x": "padding",
+    "gap": "small",
+    "children": [
+      {"type": "view", "module": "coding-agents", "view": "Glyph", "payload": "=[payload.state ?? 'done', 24]"},
+      {
+        "type": "text",
+        "text": "=payload.name",
+        "weight": "title"
+      },
+      {
+        "type": "text",
+        "text": "=payload.state == 'waiting' ? 'needs you' : 'is done'",
+        "color": "muted"
+      }
+    ]
+  }
+}

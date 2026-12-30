@@ -1,0 +1,62 @@
+{
+  "root": {
+    "type": "column",
+    "width": 400,
+    "padding": "padding",
+    "gap": "small",
+    "align": "stretch",
+    "children": [
+      {
+        "type": "row",
+        "height": "control",
+        "children": [
+          {"type": "text", "text": "Coding agents", "size": "title", "weight": "title", "grow": true},
+          {
+            "type": "button",
+            "if": "=payload.done > 0",
+            "text": "Clear done",
+            "on-click": {"command": ["coding-agents", "clear", "done"]}
+          }
+        ]
+      },
+      {
+        "type": "scroll",
+        "height": "=min(len(payload.sessions), 6) * 56",
+        "children": [
+          {
+            "type": "row",
+            "for": "=payload.sessions",
+            "key": "=item.key",
+            "width": "fill",
+            "height": 56,
+            "padding-x": "small",
+            "gap": "medium",
+            "children": [
+              {"type": "view", "module": "coding-agents", "view": "Glyph", "payload": "=[item.state, 24]"},
+              {
+                "type": "column",
+                "grow": true,
+                "align": "stretch",
+                "children": [
+                  {"type": "text", "text": "=item.name", "weight": "title"},
+                  {
+                    "type": "text",
+                    "text": "=item.doing",
+                    "size": "caption",
+                    "color": "=item.state == 'waiting' ? 'accent' : 'muted'"
+                  }
+                ]
+              },
+              {
+                "type": "icon-button",
+                "icon": "close",
+                "size": 15,
+                "on-click": {"command": ["coding-agents", "clear", "=item.key"]}
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

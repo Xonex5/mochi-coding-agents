@@ -13,6 +13,7 @@ use mochi_sdk::{
 use serde::Deserialize;
 use tokio::sync::mpsc;
 use tokio::task::AbortHandle;
+use tokio::time::Instant;
 
 use crate::process::Process;
 use crate::sessions::{Entered, Event, Report, Sessions, State};
@@ -23,6 +24,8 @@ const WAITING_NOTICE: Duration = Duration::from_secs(8);
 const DONE_NOTICE: Duration = Duration::from_secs(4);
 /// How long the list stays open; the time stops while the pointer is on it.
 const LIST: Duration = Duration::from_secs(10);
+/// How often the open list looks whether its times are still right.
+const AGES: Duration = Duration::from_secs(10);
 /// The sessions, kept over a restart of the plugin or mochid, until logout.
 const SAVED: &str = "sessions.json";
 
@@ -91,6 +94,9 @@ pub async fn run(mut ctx: ModuleCtx) -> Result<(), mochi_sdk::Error> {
                     island.sync(&ctx, false);
                 }
             }
+            () = tokio::time::sleep_until(island.ages), if island.list.is_some() => {
+                island.update_list(&ctx);
+            }
         }
     }
 }
@@ -102,9 +108,11 @@ struct Island {
     /// Where the sessions are saved, and what's there.
     file: PathBuf,
     saved: Vec<u8>,
-    /// The bubble, with the priority it was shown at.
-    bubble: Option<(BubbleId, Priority)>,
+    bubble: Option<BubbleId>,
     list: Option<ActivityId>,
+    /// What the open list shows, and when to look at its times again.
+    listed: Value,
+    ages: Instant,
     /// The sessions' notices, by the session's number, with its state.
     notices: HashMap<u64, (ActivityId, State)>,
     /// What waits for the end of the sessions' processes, and tells `exits`.
@@ -125,6 +133,8 @@ impl Island {
             saved: Vec::new(),
             bubble: None,
             list: None,
+            listed: Value::Null,
+            ages: Instant::now(),
             notices: HashMap::new(),
             watches: HashMap::new(),
             exits,
@@ -246,7 +256,7 @@ impl Island {
         });
 
         let Some(top) = sessions.top() else {
-            if let Some((bubble, _)) = self.bubble.take() {
+            if let Some(bubble) = self.bubble.take() {
                 ctx.hide_bubble(bubble);
             }
             if let Some(list) = self.list.take() {
@@ -259,23 +269,30 @@ impl Island {
             State::Working => Priority::NORMAL,
             State::Done => Priority::LOW,
         };
-        match self.bubble {
-            Some((bubble, shown)) if shown == priority && !news => {
-                ctx.update_bubble(bubble, payload.clone());
-            }
-            _ => {
-                let spec = BubbleSpec::new("Bubble")
-                    .key("sessions")
-                    .wide("Wide")
-                    .area(self.settings.area)
-                    .priority(priority)
-                    .payload(payload.clone());
-                let spec = if news { spec.news() } else { spec };
-                self.bubble = Some((ctx.show_bubble(spec), priority));
-            }
-        }
-        if let Some(list) = self.list {
-            ctx.update(list, payload);
+        // Again over the one before, even when only the payload is new: the
+        // tooltip is the bubble's, and an update leaves it.
+        let spec = BubbleSpec::new("Bubble")
+            .key("sessions")
+            .wide("Wide")
+            .area(self.settings.area)
+            .priority(priority)
+            .tooltip(sessions.tooltip())
+            .payload(payload);
+        let spec = if news { spec.news() } else { spec };
+        self.bubble = Some(ctx.show_bubble(spec));
+        self.update_list(ctx);
+    }
+
+    /// Gives the open list the sessions, with their times as they are now.
+    fn update_list(&mut self, ctx: &ModuleCtx) {
+        self.ages = Instant::now() + AGES;
+        let Some(list) = self.list else {
+            return;
+        };
+        let payload = self.sessions.list_payload(SystemTime::now());
+        if payload != self.listed {
+            ctx.update(list, payload.clone());
+            self.listed = payload;
         }
     }
 
@@ -332,11 +349,13 @@ impl Island {
         if self.sessions.is_empty() {
             return;
         }
+        self.listed = self.sessions.list_payload(SystemTime::now());
+        self.ages = Instant::now() + AGES;
         let spec = ActivitySpec::new("List")
             .key("list")
             .same_priority(SamePriority::Stack)
             .timeout(LIST)
-            .payload(self.sessions.payload());
+            .payload(self.listed.clone());
         self.list = Some(ctx.present(spec));
     }
 
@@ -574,6 +593,7 @@ mod tests {
         };
         assert_eq!(spec.area, Area::Right);
         assert_eq!(spec.payload["sessions"][0]["folder"], "mochi");
+        assert_eq!(spec.tooltip.as_deref(), Some("mochi is working"));
         // More of the same is no news at all.
         assert!(mochid.report("working", "-").await.is_empty());
 
@@ -601,6 +621,7 @@ mod tests {
         };
         assert_eq!(spec.compact, "List");
         assert_eq!(spec.payload["sessions"][0]["state"], "done");
+        assert_eq!(spec.payload["sessions"][0]["doing"], "Done just now");
         // Closed by the user, a click on the bubble opens it again, and
         // another closes it.
         mochid
@@ -681,7 +702,7 @@ mod tests {
         let FromPlugin::PublishState { state } = mochid.next().await else {
             panic!("no state");
         };
-        assert_eq!(state, json!({ "sessions": [] }));
+        assert_eq!(state["sessions"], json!([]));
         assert!(matches!(mochid.next().await, FromPlugin::HideBubble { .. }));
         agent.wait().unwrap();
     }

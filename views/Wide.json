@@ -1,0 +1,10 @@
+{
+  "root": {
+    "type": "row",
+    "gap": "tiny",
+    "children": [
+      {"type": "view", "module": "coding-agents", "view": "Bubble", "payload": "=payload"},
+      {"type": "text", "text": "=payload.summary", "weight": "title"}
+    ]
+  }
+}

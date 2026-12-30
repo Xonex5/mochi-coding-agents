@@ -10,6 +10,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::process::Process;
 
+/// How many letters of a folder's name the views have room for.
+const NAME: f32 = 30.0;
+/// And the wide bubble, which says what the session does after it.
+const WIDE_NAME: f32 = 16.0;
+
 /// What a session is doing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -117,9 +122,43 @@ impl Session {
         json!({
             "key": self.key,
             "folder": self.folder,
+            "name": shortened(self.name(), NAME),
             "state": self.state,
             "since": u64::try_from(since.as_millis()).unwrap_or(u64::MAX),
         })
+    }
+
+    /// What to call it: its project's folder.
+    fn name(&self) -> &str {
+        if self.folder.is_empty() {
+            "Claude Code"
+        } else {
+            &self.folder
+        }
+    }
+
+    /// After its name, like "needs you".
+    fn says(&self) -> &'static str {
+        match self.state {
+            State::Working => "is working",
+            State::Waiting => "needs you",
+            State::Done => "is done",
+        }
+    }
+
+    /// Its line in the list on the island, like "Working for 5 min".
+    fn line(&self, now: SystemTime) -> String {
+        let time = now.duration_since(self.since).unwrap_or_default();
+        let new = time < Duration::from_secs(60);
+        let time = ago(time);
+        match self.state {
+            State::Working if new => "Working".to_owned(),
+            State::Working => format!("Working for {time}"),
+            State::Waiting if new => "Needs you".to_owned(),
+            State::Waiting => format!("Needs you for {time}"),
+            State::Done if new => "Done just now".to_owned(),
+            State::Done => format!("Done {time} ago"),
+        }
     }
 
     /// Like "waiting for 5 min".
@@ -139,6 +178,27 @@ fn ago(time: Duration) -> String {
         minutes @ 1..60 => format!("{minutes} min"),
         minutes => format!("{} h {} min", minutes / 60, minutes % 60),
     }
+}
+
+/// `text`, cut to about the width of `room` letters: a declarative view
+/// draws a text that's too long over what's next to it.
+fn shortened(text: &str, room: f32) -> String {
+    let width = |c: char| match c {
+        'f' | 'i' | 'j' | 'l' | 'r' | 't' | '.' | ',' | ':' | ' ' | '-' => 0.6,
+        'm' | 'w' | 'M' | 'W' | '@' => 1.6,
+        c if c.is_uppercase() => 1.3,
+        // Chinese, Japanese and Korean, and emoji.
+        c if c >= '\u{2e80}' => 1.9,
+        _ => 1.0,
+    };
+    let mut left = room;
+    for (at, c) in text.char_indices() {
+        left -= width(c);
+        if left < 0.0 {
+            return format!("{}…", text[..at].trim_end());
+        }
+    }
+    text.to_owned()
 }
 
 /// A session that entered another state.
@@ -354,24 +414,65 @@ impl Sessions {
     }
 
     /// What the views get: the sessions, oldest first, with `since` in
-    /// milliseconds since the epoch.
+    /// milliseconds since the epoch, how many are done, and what the wide
+    /// bubble says.
     pub fn payload(&self) -> Value {
         let sessions: Vec<Value> = self.list.iter().map(Session::payload).collect();
-        json!({ "sessions": sessions })
+        json!({
+            "sessions": sessions,
+            "done": self.count(State::Done),
+            "summary": self.wide(),
+        })
+    }
+
+    /// The list's payload: `payload`, and in each session what it does since
+    /// when, as `doing`. Only the list shows times, so only it gets a new
+    /// payload when they change.
+    pub fn list_payload(&self, now: SystemTime) -> Value {
+        let mut payload = self.payload();
+        for (at, session) in self.list.iter().enumerate() {
+            payload["sessions"][at]["doing"] = session.line(now).into();
+        }
+        payload
+    }
+
+    /// What the one session does, like "my-project needs you", or how many
+    /// do what, like "1 waiting · 2 working".
+    fn wide(&self) -> String {
+        if let [session] = &self.list[..] {
+            let name = shortened(session.name(), WIDE_NAME);
+            return format!("{name} {}", session.says());
+        }
+        self.counts("waiting").join(" · ")
+    }
+
+    /// A line for each session, like "my-project needs you".
+    pub fn tooltip(&self) -> String {
+        let lines: Vec<String> = self
+            .list
+            .iter()
+            .map(|session| format!("{} {}", session.name(), session.says()))
+            .collect();
+        lines.join("\n")
+    }
+
+    /// How many sessions are in each state, like "2 working", without the
+    /// states nobody is in.
+    fn counts(&self, waiting: &str) -> Vec<String> {
+        [
+            (self.count(State::Waiting), waiting),
+            (self.count(State::Working), "working"),
+            (self.count(State::Done), "done"),
+        ]
+        .into_iter()
+        .filter(|(count, _)| *count > 0)
+        .map(|(count, what)| format!("{count} {what}"))
+        .collect()
     }
 
     /// Like "1 waiting for you, 2 working".
     pub fn summary(&self) -> String {
-        let counts = [
-            (self.count(State::Waiting), "waiting for you"),
-            (self.count(State::Working), "working"),
-            (self.count(State::Done), "done"),
-        ];
-        let counts: Vec<String> = counts
-            .into_iter()
-            .filter(|(count, _)| *count > 0)
-            .map(|(count, what)| format!("{count} {what}"))
-            .collect();
+        let counts = self.counts("waiting for you");
         if counts.is_empty() {
             "No sessions".to_owned()
         } else {
@@ -634,17 +735,66 @@ mod tests {
         );
         assert_eq!(
             sessions.payload(),
-            json!({ "sessions": [
-                { "key": 1, "folder": "mochi", "state": "done", "since": 1_000_000_000_u64 },
-                { "key": 2, "folder": "shell", "state": "waiting", "since": 1_000_060_000_u64 },
-            ] })
+            json!({
+                "sessions": [
+                    {
+                        "key": 1, "folder": "mochi", "name": "mochi",
+                        "state": "done", "since": 1_000_000_000_u64,
+                    },
+                    {
+                        "key": 2, "folder": "shell", "name": "shell",
+                        "state": "waiting", "since": 1_000_060_000_u64,
+                    },
+                ],
+                "done": 1,
+                "summary": "1 waiting · 1 done",
+            })
         );
+        assert_eq!(sessions.tooltip(), "mochi is done\nshell needs you");
         assert_eq!(sessions.summary(), "1 waiting for you, 1 done");
         assert_eq!(
             sessions.lines(at(3 * 3600 + 65)),
             "1  mochi  done 3 h 1 min ago\n2  shell  waiting for you for 3 h 0 min"
         );
         assert_eq!(sessions.top(), Some(State::Waiting));
+    }
+
+    #[test]
+    fn the_list_says_since_when() {
+        let mut sessions = Sessions::default();
+        let nameless = Report {
+            folder: String::new(),
+            ..report("a", Event::Prompt)
+        };
+        sessions.report(nameless, at(0));
+        let lines = |sessions: &Sessions, now: u64| {
+            let payload = sessions.list_payload(at(now));
+            payload["sessions"][0]["doing"].as_str().unwrap().to_owned()
+        };
+        assert_eq!(sessions.payload()["summary"], "Claude Code is working");
+        assert_eq!(lines(&sessions, 59), "Working");
+        assert_eq!(lines(&sessions, 60), "Working for 1 min");
+        sessions.report(report("a", Event::Waiting), at(100));
+        assert_eq!(lines(&sessions, 100), "Needs you");
+        assert_eq!(lines(&sessions, 100 + 3700), "Needs you for 1 h 1 min");
+        sessions.report(report("a", Event::Done), at(200));
+        assert_eq!(lines(&sessions, 200), "Done just now");
+        assert_eq!(lines(&sessions, 330), "Done 2 min ago");
+        // A clock set back.
+        assert_eq!(lines(&sessions, 0), "Done just now");
+    }
+
+    #[test]
+    fn long_names_are_cut() {
+        assert_eq!(shortened("mochi", 5.0), "moch…");
+        assert_eq!(shortened("mochi", 5.5), "mochi");
+        assert_eq!(
+            shortened("still fits: it's thin", 18.0),
+            "still fits: it's thin"
+        );
+        assert_eq!(shortened("one two", 4.0), "one…");
+        assert_eq!(shortened("日本語", 4.0), "日本…");
+        assert_eq!(shortened("", 4.0), "");
     }
 
     #[test]
